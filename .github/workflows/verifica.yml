@@ -1,0 +1,42 @@
+name: Verifica Graveyard Killer
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notion:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Cerca la pagina Graveyard Killer in sola lettura
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: |
+          : "${TOKEN:?NOTION_TOKEN mancante}"
+          curl -fsS --max-time 30 https://api.notion.com/v1/search \
+            -H "Authorization: Bearer $TOKEN" -H 'Notion-Version: 2025-09-03' \
+            -H 'Content-Type: application/json' \
+            -d '{"query":"Graveyard Killer","filter":{"property":"object","value":"page"}}' |
+            jq -e '(.has_more == false) and
+              ([.results[] | select(([.properties[] | select(.type=="title") |
+              .title[].plain_text] | join("") | ascii_downcase) == "graveyard killer")] | length == 1)' >/dev/null ||
+            { echo "Verifica token, accesso e titolo univoco della pagina."; exit 1; }
+  modello:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      models: read
+    steps:
+      - name: Prova GitHub Models con dati inventati
+        shell: bash
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          curl -fsS --max-time 60 https://models.github.ai/inference/chat/completions \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            -d '{"model":"openai/gpt-4.1-mini","messages":[{"role":"user","content":"Riassumi in italiano: Luca prepara una torta per la festa di domani."}]}' |
+            jq -e '.choices[0].message.content | strings | length > 0' >/dev/null
