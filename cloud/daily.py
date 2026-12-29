@@ -1,5 +1,7 @@
 """Daily Notion inbox. Never log page content, URLs or API error bodies."""
 import json
+import base64, re, subprocess, tempfile
+from pathlib import Path
 import os
 import time
 from datetime import datetime
@@ -75,6 +77,39 @@ def inbox():
     return fields, list(pages(path + "/query", query))
 
 
+def reel(path):
+    match = re.fullmatch(r"/(?:[\w.]+/)?(?:reels?|p|tv)/([A-Za-z0-9_-]+)/?", path)
+    if not match:
+        print("::warning::Serve il link diretto al Reel")
+        return None
+    url = "https://www.instagram.com/reel/" + match[1] + "/"
+    with tempfile.TemporaryDirectory() as folder:
+        env = {"PATH": os.environ["PATH"], "HOME": folder}
+        result = subprocess.run([
+            "yt-dlp", "--ignore-config", "--no-playlist", "--max-filesize", "100M",
+            "--retries", "1", "--socket-timeout", "12", "-f", "b[ext=mp4]/b",
+            "-o", "input.mp4", url], cwd=folder, env=env, capture_output=True, timeout=50)
+        source = Path(folder, "input.mp4")
+        if result.returncode or not source.exists():
+            if b"login" in result.stderr.lower():
+                print("::warning::Instagram segnala accesso limitato o login richiesto")
+            else:
+                print("::warning::Video pubblico non recuperato da Instagram")
+            return None
+        if source.stat().st_size > 14_000_000:
+            import imageio_ffmpeg
+            subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-protocol_whitelist",
+                            "file", "-f", "mov", "-i", "input.mp4", "-vf", "scale=-2:480,fps=12",
+                            "-c:v", "libx264", "-b:v", "440k", "-c:a", "aac", "-b:a", "48k",
+                            "small.mp4"], cwd=folder, env=env, timeout=60, check=True,
+                           capture_output=True)
+            source = Path(folder, "small.mp4")
+        if not 0 < source.stat().st_size <= 14_000_000:
+            print("::warning::Video troppo grande per la richiesta Gemini")
+            return None
+        return base64.b64encode(source.read_bytes()).decode("ascii")
+
+
 def analyze(url):
     parsed = urlsplit(url)
     host = parsed.hostname
@@ -92,21 +127,18 @@ def analyze(url):
             return None
         parts.append({"file_data": {"file_uri": "https://www.youtube.com/watch?v=" + video}})
     else:
-        if host not in {"instagram.com", "www.instagram.com"} or not parsed.path.startswith(
-                ("/p/", "/reel/", "/tv/")):
+        if host not in {"instagram.com", "www.instagram.com", "m.instagram.com"}:
             return None
-        parts[0]["text"] += " " + parsed._replace(query="", fragment="").geturl()
-        data["tools"] = [{"url_context": {}}]
+        video_data = reel(parsed.path)
+        if not video_data:
+            return None
+        parts.append({"inline_data": {"mime_type": "video/mp4", "data": video_data}})
     req = Request("https://generativelanguage.googleapis.com/v1beta/models/"
                   "gemini-3.1-flash-lite:generateContent", data=json.dumps(data).encode(),
                   headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"],
                            "Content-Type": "application/json"})
     with urlopen(req, timeout=90) as response:
         result = json.load(response)["candidates"][0]
-    if not youtube:
-        metadata = result.get("urlContextMetadata", {}).get("urlMetadata", [])
-        if not metadata or metadata[0]["urlRetrievalStatus"] != "URL_RETRIEVAL_STATUS_SUCCESS":
-            return None
     text = "".join(p.get("text", "") for p in result["content"]["parts"]
                    if not p.get("thought")).strip()
     if result.get("finishReason") == "STOP" and 15 <= len(text) <= 950:
@@ -148,10 +180,15 @@ if __name__ == "__main__":
             attempts += 1
             try:
                 count += int(process(row, fields))
-            except Exception:
+            except HTTPError as exc:
+                print(f"::error::Gemini HTTP {exc.code}")
+                errors += 1
+            except Exception as exc:
+                print(f"::error::Elaborazione interrotta ({type(exc).__name__})")
                 errors += 1
             if attempts >= 5:
                 break
+        print(f"::notice::Aggiornati {count} su {len(rows)}")
         if count < len(rows):
             print("::warning::Restano righe in attesa o da verificare")
         if errors:
