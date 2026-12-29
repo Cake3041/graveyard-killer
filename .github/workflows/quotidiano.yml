@@ -5,6 +5,10 @@ on:
       timezone: Europe/Rome
   workflow_dispatch:
     inputs:
+      backfill:
+        description: Completa i tre Reel del 29 dicembre 2026
+        type: boolean
+        default: false
       preview:
         description: Controlla solo la coda senza inviare dati a Gemini o scrivere
         type: boolean
@@ -29,6 +33,7 @@ jobs:
           echo "$RUNNER_TEMP/reader/bin" >> "$GITHUB_PATH"
       - name: Elabora i post
         env:
+          BACKFILL: ${{ github.event_name == 'workflow_dispatch' && inputs.backfill }}
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
