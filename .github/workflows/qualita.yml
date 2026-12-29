@@ -1,0 +1,24 @@
+name: Controllo dei tre Reel
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: graveyard-quotidiano
+jobs:
+  elabora:
+    if: github.repository == 'Cake3041/graveyard-killer' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Installa lettore per Reel pubblici
+        run: |
+          python3 -m venv "$RUNNER_TEMP/reader"
+          "$RUNNER_TEMP/reader/bin/pip" install --only-binary=:all: yt-dlp==2026.12.12 imageio-ffmpeg==0.6.0
+          echo "$RUNNER_TEMP/reader/bin" >> "$GITHUB_PATH"
+      - name: Controlla in sola lettura
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 cloud/review.py
