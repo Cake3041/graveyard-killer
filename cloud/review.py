@@ -1,6 +1,7 @@
 """Read-only checks for the three reels processed in run 52569298511."""
 import json
 import os
+import time
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -23,7 +24,11 @@ def review(row, summary):
     if link.hostname not in {"instagram.com", "www.instagram.com", "m.instagram.com"}:
         raise ValueError()
     text = "".join(t["plain_text"] for t in props[summary]["rich_text"])
-    video = reel(link.path)
+    for delay in (0, 10, 25):
+        time.sleep(delay)
+        video = reel(link.path)
+        if video:
+            break
     if not video or not text:
         raise ValueError()
     labels = ["si", "no", "incerto"]
@@ -55,5 +60,12 @@ rows = list(pages(path + "/query", {
     "sorts": [{"timestamp": "created_time", "direction": "ascending"}]}))
 if len(rows) != 3:
     raise SystemExit("::error::Gruppo non univoco")
+failed = False
 for i, row in enumerate(rows, 1):
-    print(f"::notice::Reel {i} " + review(row, summary))
+    try:
+        print(f"::notice::Reel {i} " + review(row, summary))
+    except Exception as exc:
+        failed = True
+        print(f"::error::Reel {i} non verificato {type(exc).__name__} {getattr(exc, 'code', '')}")
+if failed:
+    raise SystemExit(1)
