@@ -1,0 +1,18 @@
+name: Configura galleria
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency: graveyard-quotidiano
+jobs:
+  elabora:
+    if: github.repository == 'Cake3041/graveyard-killer' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Aggiungi campi e viste
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+        run: python3 cloud/gallery.py
