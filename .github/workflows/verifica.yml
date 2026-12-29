@@ -45,6 +45,13 @@ jobs:
             -d '{"model":"openai/gpt-4.1-mini","stream":false,"messages":[{"role":"user","content":"Riassumi in italiano: Luca prepara una torta per la festa di domani."}]}')
           if [[ $info != "200 "* ]] || ! jq -se 'length == 1 and (.[0].choices[0].message.content | strings | test("[^[:space:]]"))' "$body" >/dev/null 2>&1; then
             reason="risposta inattesa"
+            if [[ $info == "200 text/plain"* ]]; then
+              if grep -Eiq "torta|Luca" "$body"; then
+                reason="testo relativo al prompt sintetico"
+              else
+                reason=$(grep -Eio "github|models|migrat[a-z]*|copilot|no longer|available|supported|endpoint|moved|redirect|disabled|access|denied|authorized|token|invalid|limit|quota|expired|error|enable|billing|preview|closed|ended|retir[a-z]*|marketplace|inference|unavailable|upgrade|permission|maintenance|removed|service|version|api|gone|blocked|allowed" "$body" | tr "\n" " " || true)
+              fi
+            fi
             if grep -Eiq 'sunset|retired|shut down|discontinued|deprecated' "$body"; then
               reason="possibile dismissione del servizio o modello"
             elif grep -Eiq 'unknown_model|model_not_found|unknown model' "$body"; then
