@@ -46,11 +46,7 @@ jobs:
           if [[ $info != "200 "* ]] || ! jq -se 'length == 1 and (.[0].choices[0].message.content | strings | test("[^[:space:]]"))' "$body" >/dev/null 2>&1; then
             reason="risposta inattesa"
             if [[ $info == "200 text/plain"* ]]; then
-              if grep -Eiq "torta|Luca" "$body"; then
-                reason="testo relativo al prompt sintetico"
-              else
-                reason="Test sintetico $(wc -c < "$body") byte, $(head -c 120 "$body" | sed -E "s/[a-zA-Z0-9_-]{12,}/REDACTED/g" | tr -cd "a-zA-Z .-")"
-              fi
+              reason="testo semplice senza risposta JSON del modello"
             fi
             if grep -Eiq 'sunset|retired|shut down|discontinued|deprecated' "$body"; then
               reason="possibile dismissione del servizio o modello"
