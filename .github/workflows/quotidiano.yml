@@ -1,7 +1,7 @@
-name: Graveyard Killer quotidiano
+name: Graveyard Killer settimanale
 on:
   schedule:
-    - cron: '0 7 * * *'
+    - cron: '0 7 * * 1'
       timezone: Europe/Rome
   workflow_dispatch:
     inputs:
