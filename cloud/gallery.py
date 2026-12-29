@@ -57,3 +57,36 @@ for view, flag in {"Per argomento": None, **flags}.items():
     print("::notice::Vista creata " + view)
 assert {"Per argomento", *flags} <= views().keys()
 print("::notice::Tre viste presenti")
+
+existing = views()
+done = {"property": "Stato", "select": {"equals": "Elaborato"}}
+ready = {"and": [done, {"property": "Link", "url": {"is_not_empty": True}}]}
+visible = [MACRO, SUB, "Tag", "Riassunto", "Prossima azione", *flags.values()]
+cards = {"type": "gallery", "cover_size": "large", "cover_aspect": "contain",
+         "cover": {"type": "property", "property_id": props[cover]["id"]},
+         "properties": [{"property_id": p["id"], "visible": True, "wrap": True}
+                        for k, p in props.items() if p["type"] == "title" or k in visible]}
+for name in ["Galleria", "Per argomento", *flags]:
+    config = dict(cards)
+    filters = ready
+    if name == "Per argomento":
+        config.update(type="board", cover_size="medium", group_by={
+            "type": "select", "property_id": props[MACRO]["id"],
+            "sort": {"type": "manual"}, "hide_empty_groups": True})
+    elif name in flags:
+        filters = {"and": ready["and"] + [{"property": flags[name], "checkbox": {"equals": True}}]}
+    target = "views/" + existing[name]["id"]
+    print("::notice::Configurazione " + name)
+    notion(target, {"configuration": config, "filter": filters}, "PATCH")
+    saved = notion(target)
+    assert saved["filter"] and saved["configuration"]["cover_aspect"] == "contain"
+    if name == "Per argomento":
+        assert saved["configuration"]["group_by"]["hide_empty_groups"]
+if "Ultimi aggiunti" not in existing:
+    notion("views", {"database_id": db_id, "data_source_id": source["id"],
+                     "name": "Ultimi aggiunti", "type": "gallery", "configuration": cards,
+                     "filter": ready, "sorts": [{"timestamp": "created_time", "direction": "descending"}]})
+if "Default view" in existing and "Archivio" not in existing:
+    notion("views/" + existing["Default view"]["id"], {"name": "Archivio"}, "PATCH")
+assert "Ultimi aggiunti" in views()
+print("::notice::Viste aggiornate")

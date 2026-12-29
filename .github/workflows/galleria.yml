@@ -1,5 +1,11 @@
 name: Configura galleria
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      refresh:
+        type: boolean
+        default: false
+        description: Sostituisci i suggerimenti provvisori dei tre Reel iniziali e aggiorna i titoli
 permissions:
   contents: read
 concurrency: graveyard-quotidiano
@@ -16,3 +22,9 @@ jobs:
         env:
           NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
         run: python3 cloud/gallery.py
+      - name: Aggiorna i tre Reel
+        if: inputs.refresh && !cancelled()
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python3 cloud/refresh.py
