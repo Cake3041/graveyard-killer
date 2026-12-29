@@ -2,6 +2,7 @@
 import json
 import os
 import time
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -42,8 +43,15 @@ def review(row, summary):
                   "gemini-3.1-flash-lite:generateContent", data=json.dumps(payload).encode(),
                   headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"],
                            "Content-Type": "application/json"})
-    with urlopen(req, timeout=100) as response:
-        result = json.load(response)["candidates"][0]
+    for delay in (0, 15, 35):
+        time.sleep(delay)
+        try:
+            with urlopen(req, timeout=100) as response:
+                result = json.load(response)["candidates"][0]
+            break
+        except HTTPError as exc:
+            if exc.code != 503 or delay == 35:
+                raise
     scores = json.loads(result["content"]["parts"][-1]["text"])
     if not all(scores[k] in labels for k in criteria):
         raise ValueError()
