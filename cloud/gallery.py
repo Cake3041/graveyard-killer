@@ -34,7 +34,7 @@ def views():
     result = notion("views?database_id=" + db_id)
     if result["has_more"]:
         raise SystemExit("::error::Troppe viste")
-    return {v["name"]: v for v in result["results"]}
+    return {v["name"]: v for v in (notion("views/" + ref["id"]) for ref in result["results"])}
 
 
 names = views()
