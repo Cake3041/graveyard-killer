@@ -49,7 +49,7 @@ jobs:
               if grep -Eiq "torta|Luca" "$body"; then
                 reason="testo relativo al prompt sintetico"
               else
-                reason=$(grep -Eio "github|models|migrat[a-z]*|copilot|no longer|available|supported|endpoint|moved|redirect|disabled|access|denied|authorized|token|invalid|limit|quota|expired|error|enable|billing|preview|closed|ended|retir[a-z]*|marketplace|inference|unavailable|upgrade|permission|maintenance|removed|service|version|api|gone|blocked|allowed" "$body" | tr "\n" " " || true)
+                reason="Test sintetico $(wc -c < "$body") byte, $(head -c 120 "$body" | sed -E "s/[a-zA-Z0-9_-]{12,}/REDACTED/g" | tr -cd "a-zA-Z .-")"
               fi
             fi
             if grep -Eiq 'sunset|retired|shut down|discontinued|deprecated' "$body"; then
