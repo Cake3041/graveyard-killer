@@ -179,7 +179,7 @@ def missing(props, names):
         if not field[field["type"]]:
             empty.add(name)
     title = "".join(t["plain_text"] for t in props[names[0]]["title"]).strip()
-    if title in {"", "⏳", "Instagram", "Reel Instagram", props["Link"]["url"]}:
+    if title.casefold().removeprefix("⏳").strip() == "da leggere" or title in {"", "⏳", "Instagram", "Reel Instagram", props["Link"]["url"]}:
         empty.add(names[0])
     return empty
 
